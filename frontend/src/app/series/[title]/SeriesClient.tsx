@@ -227,6 +227,7 @@ export default function SeriesClient({
         ),
       });
       if (res.ok) setInLibrary(!inLibrary);
+      else if (res.status === 409) setInLibrary(true);
     } catch {
     } finally {
       setLibLoading(false);
