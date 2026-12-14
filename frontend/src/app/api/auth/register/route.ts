@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     data: {
       email: normalizedEmail,
       passwordHash: await hashPassword(password),
-      displayName,
+      displayName: displayName || normalizedEmail.split("@")[0],
     },
   });
 

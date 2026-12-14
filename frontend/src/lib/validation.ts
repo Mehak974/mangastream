@@ -13,6 +13,7 @@ export const registerSchema = z.object({
   displayName: z
     .string()
     .trim()
+    .optional(),
     .min(2, "Display name must be at least 2 characters.")
     .max(50, "Display name is too long."),
 });
