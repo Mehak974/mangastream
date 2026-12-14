@@ -175,12 +175,8 @@ export function middleware(request) {
     });
   }
 
-   // Prevent search engines from indexing reader and protected/unindexed series pages.
-   if (
-     pathname.startsWith("/reader/") ||
-     pathname.startsWith("/manga/series/") ||
-     pathname.startsWith("/series/")
-   ) {
+   // Prevent search engines from indexing chapter reader pages only.
+   if (pathname.startsWith("/reader/")) {
      response.headers.set("X-Robots-Tag", "noindex, nofollow, noimageindex");
    }
 
