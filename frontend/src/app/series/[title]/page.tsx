@@ -459,6 +459,7 @@ export default function SeriesPage({ params }: { params: Promise<{ title: string
         </div>
       </section>
 
+      {series && (
       <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
         <div className="space-y-2">
           <h2 className="text-lg font-bold text-white">About {series.title}</h2>
@@ -516,6 +517,7 @@ export default function SeriesPage({ params }: { params: Promise<{ title: string
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }
