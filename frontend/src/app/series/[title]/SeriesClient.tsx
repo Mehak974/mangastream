@@ -70,19 +70,30 @@ export default function SeriesClient({
           const resolvedTitle = m.title || m.t || decoded;
           document.title = `${resolvedTitle} | MangaStream`;
 
-          setSeries({
+          setSeries((prev) => ({
             id: String(m.id),
             title: resolvedTitle,
-            description: m.description,
-            cover: m.cover,
-            genres: typeof m.genres === 'string' ? m.genres.split(' ').filter(Boolean) : m.genres || [],
-            tags: typeof m.tags === 'string' ? m.tags.split(' ').filter(Boolean) : m.tags || [],
-            country: m.country || m.countryOfOrigin,
-            ongoing: m.ongoing,
-            rating: m.rating,
-            ch: m.ch,
-            chapters: Array.isArray(m.chapters) ? m.chapters : [],
-          });
+            description: m.description || prev?.description,
+            cover: m.cover || prev?.cover,
+            genres: typeof m.genres === 'string' ? m.genres.split(' ').filter(Boolean) : m.genres || prev?.genres || [],
+            tags: typeof m.tags === 'string' ? m.tags.split(' ').filter(Boolean) : m.tags || prev?.tags || [],
+            country: m.country || m.countryOfOrigin || prev?.country,
+            ongoing: m.ongoing ?? prev?.ongoing,
+            rating: m.rating ?? prev?.rating,
+            ch: m.ch || prev?.ch,
+            chapters: Array.isArray(m.chapters) ? m.chapters : prev?.chapters || [],
+          }));
+
+          fetch('/api/library')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((libRes) => {
+              if (!active || !Array.isArray(libRes?.data)) return;
+              const foundInLib = libRes.data.some((lib: { manga?: { mangaId?: string }[] }) =>
+                Array.isArray(lib?.manga) && lib.manga.some((entry) => String(entry.mangaId) === String(m.id))
+              );
+              if (foundInLib) setInLibrary(true);
+            })
+            .catch(() => {});
 
           // Fetch description & English title from AniList via backend proxy, then scrape chapters
           const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
