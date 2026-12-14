@@ -19,6 +19,7 @@ type CatalogViewProps = {
   defaultSort?: string;
   fixedStatus?: string;
   fixedCountry?: string;
+  initialItems?: MangaItem[];
 };
 
 const SORTS = [
@@ -54,6 +55,7 @@ export default function CatalogView({
   defaultSort = 'ID_DESC',
   fixedStatus,
   fixedCountry,
+  initialItems,
 }: CatalogViewProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -67,7 +69,7 @@ export default function CatalogView({
   const page = Math.max(1, Number(searchParams.get('page') || '1'));
 
   const [queryInput, setQueryInput] = useState(q);
-  const [items, setItems] = useState<MangaItem[]>([]);
+  const [items, setItems] = useState<MangaItem[]>(initialItems || []);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [lastPage, setLastPage] = useState(1);
   const [loading, setLoading] = useState(true);
