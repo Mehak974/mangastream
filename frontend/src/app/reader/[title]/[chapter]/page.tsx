@@ -33,6 +33,24 @@ export default function ChapterReaderPage({
   const [cached24h, setCached24h] = useState(false);
   const [isAtTop, setIsAtTop] = useState(true);
   const [showBar, setShowBar] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  useEffect(() => {
+    if (mode !== 'vertical' || images.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const idx = Number((entry.target as HTMLElement).dataset.pageIdx);
+            if (!Number.isNaN(idx)) setActiveIdx(idx);
+          }
+        }
+      },
+      { rootMargin: '200px 0px' }
+    );
+    document.querySelectorAll('[data-page-idx]').forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [mode, images.length]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -237,15 +255,23 @@ export default function ChapterReaderPage({
             onClick={() => setShowBar((v) => !v)}
             className="cursor-pointer flex flex-col items-center gap-1"
           >
-            {images.map((src, i) => (
-              <img
-                key={i}
-                src={`${apiBase}/api/proxy-image?url=${encodeURIComponent(src)}`}
-                alt={`Page ${i + 1}`}
-                loading="lazy"
-                className="w-full max-w-3xl rounded"
-              />
-            ))}
+            {images.map((src, i) => {
+              const inWindow =
+                activeIdx === 0 ? i < 5 : i >= Math.max(0, activeIdx - 5) && i <= activeIdx + 5;
+              return (
+                <div key={i} data-page-idx={i} className="w-full max-w-3xl">
+                  {inWindow ? (
+                    <img
+                      src={`${apiBase}/api/proxy-image?url=${encodeURIComponent(src)}`}
+                      alt={`Page ${i + 1}`}
+                      className="w-full rounded"
+                    />
+                  ) : (
+                    <div className="w-full h-[800px] rounded bg-slate-900/40" />
+                  )}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
