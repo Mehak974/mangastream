@@ -1,0 +1,16 @@
+{
+  "name": "MangaStream",
+  "short_name": "MangaStream",
+  "description": "Stream HD Manga, Manhwa & Webtoons Online at mangastream.pro",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#06B6D4",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
