@@ -157,7 +157,7 @@ export default function SeriesPage({ params }: { params: Promise<{ title: string
           fetch(`/api/notes/${encodeURIComponent(String(m.id))}`)
             .then((r) => (r.ok ? r.json() : null))
             .then((nData) => {
-              if (active && nData?.note) setNote(nData.note);
+              if (active && nData?.data?.content) setNote(nData.data.content);
             })
             .catch(() => {});
         }
@@ -176,14 +176,42 @@ export default function SeriesPage({ params }: { params: Promise<{ title: string
     if (!series) return;
     setLibLoading(true);
     try {
+      let libraryId = '';
+      const libsRes = await fetch('/api/library');
+      if (libsRes.ok) {
+        const libsData = await libsRes.json();
+        libraryId = libsData?.data?.[0]?.id || '';
+      }
+      if (!libraryId) {
+        const createRes = await fetch('/api/library', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Reading' }),
+        });
+        if (createRes.ok) {
+          const created = await createRes.json();
+          libraryId = created?.data?.id || '';
+        }
+      }
+      if (!libraryId) return;
+
       const res = await fetch('/api/library/manga', {
         method: inLibrary ? 'DELETE' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mangaId: series.id,
-          title: series.title,
-          cover: series.cover,
-        }),
+        body: JSON.stringify(
+          inLibrary
+            ? { libraryId, mangaId: series.id }
+            : {
+                libraryId,
+                manga: {
+                  id: series.id,
+                  t: series.title,
+                  cover: series.cover,
+                  ongoing: series.ongoing,
+                  rating: series.rating,
+                },
+              }
+        ),
       });
       if (res.ok) setInLibrary(!inLibrary);
     } catch {
@@ -200,7 +228,7 @@ export default function SeriesPage({ params }: { params: Promise<{ title: string
       const res = await fetch(`/api/notes/${encodeURIComponent(series.id)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note }),
+        body: JSON.stringify({ content: note }),
       });
       setNoteStatus(res.ok ? 'Saved!' : 'Sign in to save notes');
     } catch {

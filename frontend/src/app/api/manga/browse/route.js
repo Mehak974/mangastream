@@ -44,7 +44,9 @@ export async function GET(request) {
     }
 
     const data = await getMangaList(variables);
-    return NextResponse.json(data);
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
+    });
   } catch (error) {
     return NextResponse.json({ error: error.message, media: [] }, { status: 500 });
   }
