@@ -1,15 +1,14 @@
-import { Suspense } from 'react';
-import CatalogView from '@/components/CatalogView';
+import { CatalogSsrPage } from '@/lib/catalog-ssr';
+
+export const revalidate = 300;
 
 export default function KoreanPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-slate-400">Loading Korean manhwa...</div>}>
-      <CatalogView
-        heading="Korean Manhwa"
-        subheading="English-translated Korean manhwa and webtoons"
-        defaultSort="ID_DESC"
-        fixedCountry="KR"
-      />
-    </Suspense>
+    <CatalogSsrPage
+      heading="Korean Manhwa"
+      subheading="Browse all English-translated Korean manhwa & webtoons on MangaStream.pro"
+      defaultSort="POPULARITY_DESC"
+      fixedCountry="KR"
+    />
   );
 }

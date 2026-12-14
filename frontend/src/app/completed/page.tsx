@@ -1,15 +1,14 @@
-import { Suspense } from 'react';
-import CatalogView from '@/components/CatalogView';
+import { CatalogSsrPage } from '@/lib/catalog-ssr';
+
+export const revalidate = 300;
 
 export default function CompletedPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-slate-400">Loading completed...</div>}>
-      <CatalogView
-        heading="Completed Series"
-        subheading="Finished and completed English manga &amp; manhwa"
-        defaultSort="ID_DESC"
-        fixedStatus="FINISHED"
-      />
-    </Suspense>
+    <CatalogSsrPage
+      heading="Completed Series"
+      subheading="Finished English-translated manga, manhwa, and manhua ready to binge"
+      defaultSort="POPULARITY_DESC"
+      fixedStatus="FINISHED"
+    />
   );
 }

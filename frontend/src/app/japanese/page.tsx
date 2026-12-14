@@ -1,15 +1,14 @@
-import { Suspense } from 'react';
-import CatalogView from '@/components/CatalogView';
+import { CatalogSsrPage } from '@/lib/catalog-ssr';
+
+export const revalidate = 300;
 
 export default function JapanesePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-slate-400">Loading Japanese manga...</div>}>
-      <CatalogView
-        heading="Japanese Manga"
-        subheading="English-translated Japanese manga series"
-        defaultSort="ID_DESC"
-        fixedCountry="JP"
-      />
-    </Suspense>
+    <CatalogSsrPage
+      heading="Japanese Manga"
+      subheading="Browse all English-translated Japanese manga on MangaStream.pro"
+      defaultSort="POPULARITY_DESC"
+      fixedCountry="JP"
+    />
   );
 }
