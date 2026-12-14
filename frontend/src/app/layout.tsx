@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -62,6 +63,12 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(graphJsonLd) }}
+        />
+        <Script
+          defer
+          src="https://analytics.mangareader.pro/script.js"
+          data-website-id="2f814bec-0cb4-488e-9938-66226b2d8a81"
+          strategy="afterInteractive"
         />
         <Navbar />
         <main className="flex-1">{children}</main>
