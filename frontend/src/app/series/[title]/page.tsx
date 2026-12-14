@@ -458,6 +458,64 @@ export default function SeriesPage({ params }: { params: Promise<{ title: string
           )}
         </div>
       </section>
+
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
+        <div className="space-y-2">
+          <h2 className="text-lg font-bold text-white">About {series.title}</h2>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            {series.title} is {series.ongoing ? 'an ongoing' : 'a completed'}{' '}
+            {series.country === 'KR' ? 'Korean manhwa' : series.country === 'CN' ? 'Chinese manhua' : 'Japanese manga'}
+            {series.genres && series.genres.length > 0 ? ` featuring ${series.genres.slice(0, 4).join(', ')}` : ''}.
+            {series.rating ? ` Rated ${series.rating}/5 by readers.` : ''}{' '}
+            {series.chapters && series.chapters.length > 0
+              ? `Currently ${series.chapters.length} chapters are available to stream in English HD on MangaStream.pro.`
+              : `Stream English chapters in crisp HD on MangaStream.pro with synced reading progress.`}
+          </p>
+        </div>
+
+        <div className="space-y-3 border-t border-slate-800 pt-4">
+          <h3 className="text-sm font-bold text-white">Frequently Asked Questions</h3>
+          <div className="grid gap-3 sm:grid-cols-2 text-xs text-slate-300">
+            <div className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5 space-y-1">
+              <p className="font-semibold text-white">Where can I read {series.title} in English?</p>
+              <p className="text-slate-400">
+                You can read {series.title} online in English on MangaStream.pro with fast chapter loading and multi-server fallback.
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5 space-y-1">
+              <p className="font-semibold text-white">What is the release status of {series.title}?</p>
+              <p className="text-slate-400">
+                {series.title} is currently {series.ongoing ? 'Ongoing — new chapters are added as they release' : 'Completed — all chapters are available to binge'}.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-2.5 border-t border-slate-800 pt-4">
+          <h3 className="text-sm font-bold text-white">Similar Series</h3>
+          <div className="flex flex-wrap gap-2">
+            {[
+              ...(series.genres?.slice(0, 3).map((g) => ({
+                label: `More ${g}`,
+                href: `/browse?genre=${encodeURIComponent(g)}`,
+              })) || []),
+              {
+                label: series.country === 'KR' ? 'Popular Korean Manhwa' : series.country === 'CN' ? 'Popular Chinese Manhua' : 'Popular Japanese Manga',
+                href: series.country === 'KR' ? '/korean' : series.country === 'CN' ? '/chinese' : '/japanese',
+              },
+              { label: 'Trending Now', href: '/trending' },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded-lg border border-slate-700/80 bg-slate-800/70 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:border-cyan-500/50 hover:bg-slate-800"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
