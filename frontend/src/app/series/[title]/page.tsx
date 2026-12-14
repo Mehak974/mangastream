@@ -79,49 +79,80 @@ export default function SeriesPage({ params }: { params: Promise<{ title: string
             chapters: Array.isArray(m.chapters) ? m.chapters : [],
           });
 
-          // Fetch description from AniList via backend proxy
+          // Fetch description & English title from AniList via backend proxy, then scrape chapters
           const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
-          fetch(`${apiBase}/api/anilist`, {
+          const aniPromise = fetch(`${apiBase}/api/anilist`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              query: `query ($id: Int) { Media(id: $id, type: MANGA) { description(asHtml: false) } }`,
+              query: `query ($id: Int) { Media(id: $id, type: MANGA) { title { english romaji } description(asHtml: false) } }`,
               variables: { id: Number(m.id) },
             }),
           })
             .then((r) => (r.ok ? r.json() : null))
             .then((ani) => {
               const desc = ani?.data?.Media?.description;
-              if (active && desc) {
-                setSeries((prev) => (prev ? { ...prev, description: desc.replace(/<[^>]+>/g, '') } : prev));
+              const eng = ani?.data?.Media?.title?.english as string | undefined;
+              if (active && (desc || eng)) {
+                if (eng) document.title = `${eng} | MangaStream`;
+                setSeries((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        title: eng || prev.title,
+                        description: desc ? desc.replace(/<[^>]+>/g, '') : prev.description,
+                      }
+                    : prev
+                );
               }
+              return eng;
             })
-            .catch(() => {});
+            .catch(() => undefined);
 
-          // Fetch real scraped chapters from backend
+          // Fetch real scraped chapters from backend, falling back across servers and English title if empty
           setChaptersLoading(true);
-          fetch(`${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(resolvedTitle)}&source=${server}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((inspected) => {
-              if (!active || !inspected) return;
-              const raw = inspected?.data?.chapters || inspected?.chapters || [];
-              setSeries((prev) => {
-                if (!prev) return prev;
-                const scrapedChapters = Array.isArray(raw)
-                  ? raw.map((c: Record<string, string>, idx: number) => ({
-                      id: c.id || `${slug}-ch-${idx + 1}`,
-                      number: String(c.number || c.chapter || idx + 1),
-                      title: c.title || `Chapter ${c.number || idx + 1}`,
-                      url: c.href || c.url,
-                    }))
-                  : [];
-                return { ...prev, chapters: scrapedChapters };
-              });
-            })
-            .catch(() => {})
-            .finally(() => {
-              if (active) setChaptersLoading(false);
-            });
+          (async () => {
+            const tryOrder = [server, ...SERVERS.map((s) => s.id).filter((id) => id !== server)];
+            const tryFetchChapters = async (queryTitle: string) => {
+              for (const src of tryOrder) {
+                if (!active) return true;
+                try {
+                  const r = await fetch(`${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(queryTitle)}&source=${src}`);
+                  if (!r.ok) continue;
+                  const inspected = await r.json();
+                  const raw = inspected?.data?.chapters || inspected?.chapters || [];
+                  if (Array.isArray(raw) && raw.length > 0) {
+                    if (!active) return true;
+                    if (src !== server) setServer(src);
+                    setSeries((prev) => {
+                      if (!prev) return prev;
+                      const scrapedChapters = raw.map((c: Record<string, string>, idx: number) => ({
+                        id: c.id || `${slug}-ch-${idx + 1}`,
+                        number: String(c.number || c.chapter || idx + 1),
+                        title: c.title || `Chapter ${c.number || idx + 1}`,
+                        url: c.href || c.url,
+                      }));
+                      return { ...prev, chapters: scrapedChapters };
+                    });
+                    return true;
+                  }
+                } catch {
+                  // try next server
+                }
+              }
+              return false;
+            };
+
+            const found = await tryFetchChapters(resolvedTitle);
+            if (!found && active) {
+              const englishTitle = await aniPromise;
+              if (englishTitle && englishTitle.toLowerCase() !== resolvedTitle.toLowerCase()) {
+                await tryFetchChapters(englishTitle);
+              }
+            }
+          })().finally(() => {
+            if (active) setChaptersLoading(false);
+          });
 
           fetch(`/api/notes/${encodeURIComponent(String(m.id))}`)
             .then((r) => (r.ok ? r.json() : null))
