@@ -119,33 +119,41 @@ export default function SeriesClient({
           (async () => {
             const tryOrder = [server, ...SERVERS.map((s) => s.id).filter((id) => id !== server)];
             const tryFetchChapters = async (queryTitle: string) => {
-              for (const src of tryOrder) {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 7000);
+              try {
+                const winner = await Promise.any(
+                  tryOrder.map(async (src) => {
+                    const r = await fetch(
+                      `${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(queryTitle)}&source=${src}`,
+                      { signal: controller.signal }
+                    );
+                    if (!r.ok) throw new Error('not ok');
+                    const inspected = await r.json();
+                    const raw = inspected?.data?.chapters || inspected?.chapters || [];
+                    if (!Array.isArray(raw) || raw.length === 0) throw new Error('empty');
+                    return { src, raw };
+                  })
+                );
+                clearTimeout(timer);
+                controller.abort();
                 if (!active) return true;
-                try {
-                  const r = await fetch(`${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(queryTitle)}&source=${src}`);
-                  if (!r.ok) continue;
-                  const inspected = await r.json();
-                  const raw = inspected?.data?.chapters || inspected?.chapters || [];
-                  if (Array.isArray(raw) && raw.length > 0) {
-                    if (!active) return true;
-                    if (src !== server) setServer(src);
-                    setSeries((prev) => {
-                      if (!prev) return prev;
-                      const scrapedChapters = raw.map((c: Record<string, string>, idx: number) => ({
-                        id: c.id || `${slug}-ch-${idx + 1}`,
-                        number: String(c.number || c.chapter || idx + 1),
-                        title: c.title || `Chapter ${c.number || idx + 1}`,
-                        url: c.href || c.url,
-                      }));
-                      return { ...prev, chapters: scrapedChapters };
-                    });
-                    return true;
-                  }
-                } catch {
-                  // try next server
-                }
+                if (winner.src !== server) setServer(winner.src);
+                setSeries((prev) => {
+                  if (!prev) return prev;
+                  const scrapedChapters = winner.raw.map((c: Record<string, string>, idx: number) => ({
+                    id: c.id || `${slug}-ch-${idx + 1}`,
+                    number: String(c.number || c.chapter || idx + 1),
+                    title: c.title || `Chapter ${c.number || idx + 1}`,
+                    url: c.href || c.url,
+                  }));
+                  return { ...prev, chapters: scrapedChapters };
+                });
+                return true;
+              } catch {
+                clearTimeout(timer);
+                return false;
               }
-              return false;
             };
 
             const found = await tryFetchChapters(resolvedTitle);
