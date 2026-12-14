@@ -20,7 +20,27 @@ export default function Navbar() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<{ displayName?: string | null; email: string } | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/me')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active) setUser(d?.user ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setUser(null);
+    router.refresh();
+  };
 
   useEffect(() => {
     const q = query.trim();
@@ -144,13 +164,32 @@ export default function Navbar() {
             )}
           </div>
 
-          <Link
-            href="/login"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-4 py-1.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400"
-          >
-            <User className="h-4 w-4" />
-            Sign In
-          </Link>
+          {user ? (
+            <div className="hidden sm:inline-flex items-center gap-2">
+              <Link
+                href="/library"
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 border border-slate-700 px-3.5 py-1.5 text-sm font-semibold text-cyan-400 transition hover:bg-slate-700"
+              >
+                <User className="h-4 w-4" />
+                {user.displayName || user.email.split('@')[0]}
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-full border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              >
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-4 py-1.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400"
+            >
+              <User className="h-4 w-4" />
+              Sign In
+            </Link>
+          )}
 
           <button
             key="mobile-search"
