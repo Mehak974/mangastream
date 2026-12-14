@@ -28,8 +28,9 @@ export default function LibraryPage() {
         } else if (Array.isArray(resData?.data)) {
           const flat: LibraryItem[] = [];
           for (const lib of resData.data) {
-            if (Array.isArray(lib?.mangas)) {
-              for (const m of lib.mangas) {
+            const entries = lib?.manga || lib?.mangas;
+            if (Array.isArray(entries)) {
+              for (const m of entries) {
                 flat.push({
                   id: String(m.mangaId || m.id),
                   title: m.title || 'Untitled',
