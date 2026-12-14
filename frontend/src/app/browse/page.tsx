@@ -5,11 +5,10 @@ import MangaCard from '@/components/MangaCard';
 export const revalidate = 300;
 
 async function getInitialCatalog() {
-  const apiBase = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'https://api.mangastream.pro';
   try {
-    const res = await fetch(`${apiBase}/api/anilist`, {
+    const res = await fetch('https://graphql.anilist.co', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         query: `query { Page(page: 1, perPage: 24) { media(type: MANGA, sort: ID_DESC, isAdult: false) { id title { english romaji } coverImage { large } chapters } } }`,
       }),
