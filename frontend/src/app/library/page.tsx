@@ -20,9 +20,26 @@ export default function LibraryPage() {
   useEffect(() => {
     let active = true;
     fetch('/api/library')
-      .then((res) => (res.ok ? res.json() : { items: [] }))
-      .then((data) => {
-        if (active && Array.isArray(data?.items)) setItems(data.items);
+      .then((res) => (res.ok ? res.json() : { data: [] }))
+      .then((resData) => {
+        if (!active) return;
+        if (Array.isArray(resData?.items)) {
+          setItems(resData.items);
+        } else if (Array.isArray(resData?.data)) {
+          const flat: LibraryItem[] = [];
+          for (const lib of resData.data) {
+            if (Array.isArray(lib?.mangas)) {
+              for (const m of lib.mangas) {
+                flat.push({
+                  id: String(m.mangaId || m.id),
+                  title: m.title || 'Untitled',
+                  cover: m.cover || undefined,
+                });
+              }
+            }
+          }
+          setItems(flat);
+        }
       })
       .catch(() => {})
       .finally(() => {
