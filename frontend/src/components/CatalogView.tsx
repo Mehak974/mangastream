@@ -89,6 +89,12 @@ export default function CatalogView({
   };
 
   useEffect(() => {
+    const isDefaultUnfiltered =
+      !q && !genre && !format && sort === defaultSort && page === 1 && (Boolean(fixedCountry) || !country);
+    if (isDefaultUnfiltered && initialItems && initialItems.length > 0) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     setLoading(true);
     const params = new URLSearchParams();
