@@ -20,7 +20,7 @@ export default function Navbar() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [user, setUser] = useState<{ displayName?: string | null; email: string } | null>(null);
+  const [user, setUser] = useState<{ displayName?: string | null; email: string; role?: string } | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -173,6 +173,14 @@ export default function Navbar() {
                 <User className="h-4 w-4" />
                 {user.displayName || user.email.split('@')[0]}
               </Link>
+              {user.role === 'ADMIN' && (
+                <Link
+                  href="/admin"
+                  className="rounded-full bg-cyan-500/15 border border-cyan-500/40 px-3 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/25"
+                >
+                  Admin Panel
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}

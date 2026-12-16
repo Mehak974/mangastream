@@ -22,6 +22,18 @@ export default function AdminPage() {
     return <div className="mx-auto max-w-6xl px-4 py-12 text-slate-400">Loading admin panel...</div>;
   }
 
+  if (!me || me.role !== 'ADMIN') {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center space-y-4">
+        <Shield className="mx-auto h-10 w-10 text-rose-400" />
+        <h1 className="text-xl font-bold text-white">Access Denied</h1>
+        <p className="text-sm text-slate-400">
+          {me ? 'You do not have permission to view this page.' : 'Please sign in with an admin account.'}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-6">
