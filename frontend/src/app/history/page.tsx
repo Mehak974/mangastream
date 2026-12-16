@@ -18,7 +18,7 @@ export default function HistoryPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/history/sync')
+    fetch('/api/history')
       .then((res) => (res.ok ? res.json() : { history: [] }))
       .then((data) => {
         if (active && Array.isArray(data?.history)) setEntries(data.history);

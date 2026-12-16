@@ -65,7 +65,7 @@ export default function ChapterReaderPage({
 
   useEffect(() => {
     if (!title || !chapter) return;
-    fetch('/api/history/sync', {
+    fetch('/api/history', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -124,7 +124,9 @@ export default function ChapterReaderPage({
     }
     const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
     const seriesName = decodeURIComponent(title).replace(/-/g, ' ');
-    fetch(`${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(seriesName)}&source=manganato`)
+    const sourceParam = searchParams.get('source') || '';
+    const chaptersUrl = `${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(seriesName)}${sourceParam ? `&source=${encodeURIComponent(sourceParam)}` : ''}`;
+    fetch(chaptersUrl)
       .then((r) => (r.ok ? r.json() : null))
       .then((resData) => {
         const raw = resData?.data?.chapters || resData?.chapters || [];
