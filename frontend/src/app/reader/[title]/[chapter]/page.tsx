@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Download, Home, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Download, Home, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Loader2 } from 'lucide-react';
 
 export default function ChapterReaderPage({
   params,
@@ -62,6 +62,20 @@ export default function ChapterReaderPage({
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!title || !chapter) return;
+    fetch('/api/history/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mangaId: title,
+        title: decodeURIComponent(title).replace(/-/g, ' '),
+        chapterId: `${title}/${chapter}`,
+        chapterTitle: decodeURIComponent(chapter).replace(/-/g, ' '),
+      }),
+    }).catch(() => {});
+  }, [title, chapter]);
 
   const cacheKey = `ms_ch_${title}_${chapter}`;
 
@@ -248,7 +262,10 @@ export default function ChapterReaderPage({
       )}
 
       {loading ? (
-        <div className="h-96 animate-pulse rounded-2xl bg-slate-900" />
+        <div className="flex h-96 flex-col items-center justify-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/60">
+          <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+          <p className="text-sm font-medium text-slate-400">Loading chapter pages...</p>
+        </div>
       ) : images.length > 0 ? (
         mode === 'vertical' ? (
           <div
@@ -333,6 +350,22 @@ export default function ChapterReaderPage({
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
+
+      {/* Move to Top / Bottom Toggle */}
+      <button
+        type="button"
+        onClick={() =>
+          window.scrollTo({
+            top: isAtTop ? document.documentElement.scrollHeight : 0,
+            behavior: 'smooth',
+          })
+        }
+        aria-label={isAtTop ? 'Move to bottom' : 'Move to top'}
+        className="fixed bottom-6 right-6 z-40 inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur hover:bg-slate-800"
+      >
+        {isAtTop ? <ArrowDown className="h-4 w-4 text-cyan-400" /> : <ArrowUp className="h-4 w-4 text-cyan-400" />}
+        {isAtTop ? 'Bottom' : 'Top'}
+      </button>
     </div>
   );
 }

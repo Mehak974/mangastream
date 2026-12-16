@@ -1,9 +1,10 @@
-'use client';
-
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 import { Flame, Sparkles, Zap, ShieldCheck, ArrowRight } from 'lucide-react';
 import MangaCard from '@/components/MangaCard';
+import { getInitialCatalog } from '@/lib/catalog-ssr';
+import { prisma } from '@/lib/prisma';
+
+export const revalidate = 3600; // 1 hour ISR; DB controls 24h LATEST & permanent KR/JP/CN
 
 type MangaItem = {
   id: string;
@@ -13,28 +14,16 @@ type MangaItem = {
   source?: string;
 };
 
-function mapMedia(data: { media?: Record<string, string>[] }): MangaItem[] {
-  const list = Array.isArray(data?.media) ? data.media : [];
-  return list.slice(0, 10).map((m) => ({
-    id: String(m.id),
-    title: m.title || m.t || 'Untitled',
-    cover: m.cover,
-    latestChapter: m.latestChapter || m.ch,
-    source: m.source,
-  }));
-}
-
 function SectionRow({
   title,
   href,
   items,
-  loading,
 }: {
   title: string;
   href: string;
   items: MangaItem[];
-  loading: boolean;
 }) {
+  if (items.length === 0) return null;
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
@@ -43,58 +32,69 @@ function SectionRow({
           View all →
         </Link>
       </div>
-      {loading ? (
-        <div className="grid grid-cols-4 gap-2.5 lg:grid-cols-10">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div
-              key={i}
-              className={`aspect-[2/3] animate-pulse rounded-lg bg-slate-800/70 ${i >= 8 ? 'hidden lg:block' : ''}`}
-            />
-          ))}
-        </div>
-      ) : items.length > 0 ? (
-        <div className="grid grid-cols-4 gap-2.5 lg:grid-cols-10">
-          {items.map((item, i) => (
-            <div key={item.id} className={i >= 8 ? 'hidden lg:block' : ''}>
-              <MangaCard {...item} />
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <div className="grid grid-cols-4 gap-2.5 lg:grid-cols-10">
+        {items.map((item, i) => (
+          <div key={item.id} className={i >= 8 ? 'hidden lg:block' : ''}>
+            <MangaCard {...item} />
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
 
-export default function HomePage() {
-  const [latest, setLatest] = useState<MangaItem[]>([]);
-  const [korean, setKorean] = useState<MangaItem[]>([]);
-  const [japanese, setJapanese] = useState<MangaItem[]>([]);
-  const [chinese, setChinese] = useState<MangaItem[]>([]);
-  const [loading, setLoading] = useState(true);
+async function getSectionFromDb(
+  section: 'LATEST' | 'KR' | 'JP' | 'CN',
+  country?: string
+): Promise<MangaItem[]> {
+  try {
+    const cached = await prisma.homeSectionCache.findMany({
+      where: { section },
+      orderBy: { position: 'asc' },
+      take: 10,
+    });
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      fetch('/api/manga/browse?sort=ID_DESC&page=1').then((r) => (r.ok ? r.json() : {})),
-      fetch('/api/manga/browse?countryOfOrigin=KR&sort=ID_DESC&page=1').then((r) => (r.ok ? r.json() : {})),
-      fetch('/api/manga/browse?countryOfOrigin=JP&sort=ID_DESC&page=1').then((r) => (r.ok ? r.json() : {})),
-      fetch('/api/manga/browse?countryOfOrigin=CN&sort=ID_DESC&page=1').then((r) => (r.ok ? r.json() : {})),
-    ])
-      .then(([l, k, j, c]) => {
-        if (!active) return;
-        setLatest(mapMedia(l));
-        setKorean(mapMedia(k));
-        setJapanese(mapMedia(j));
-        setChinese(mapMedia(c));
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
+    const isLatestExpired =
+      section === 'LATEST' &&
+      cached.length > 0 &&
+      Date.now() - new Date(cached[0].updatedAt).getTime() > 24 * 60 * 60 * 1000;
+
+    if (cached.length > 0 && !isLatestExpired) {
+      return cached.map((c) => ({
+        id: c.mangaId,
+        title: c.title,
+        cover: c.cover || undefined,
+        latestChapter: c.latestChapter || undefined,
+      }));
+    }
+
+    const fresh = (await getInitialCatalog({ sort: 'ID_DESC', country })).slice(0, 10);
+    if (fresh.length > 0) {
+      await prisma.homeSectionCache.deleteMany({ where: { section } });
+      await prisma.homeSectionCache.createMany({
+        data: fresh.map((item: MangaItem, idx: number) => ({
+          section,
+          mangaId: item.id,
+          title: item.title,
+          cover: item.cover || null,
+          latestChapter: item.latestChapter || null,
+          position: idx,
+        })),
       });
-    return () => {
-      active = false;
-    };
-  }, []);
+    }
+    return fresh;
+  } catch {
+    return (await getInitialCatalog({ sort: 'ID_DESC', country })).slice(0, 10);
+  }
+}
+
+export default async function HomePage() {
+  const [latest, korean, japanese, chinese] = await Promise.all([
+    getSectionFromDb('LATEST'),
+    getSectionFromDb('KR', 'KR'),
+    getSectionFromDb('JP', 'JP'),
+    getSectionFromDb('CN', 'CN'),
+  ]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-10">
@@ -131,10 +131,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      <SectionRow title="Latest Releases" href="/browse" items={latest} loading={loading} />
-      <SectionRow title="Korean Manhwa" href="/korean" items={korean} loading={loading} />
-      <SectionRow title="Japanese Manga" href="/japanese" items={japanese} loading={loading} />
-      <SectionRow title="Chinese Manhua" href="/chinese" items={chinese} loading={loading} />
+      <SectionRow title="Latest Releases" href="/browse" items={latest} />
+      <SectionRow title="Korean Manhwa" href="/korean" items={korean} />
+      <SectionRow title="Japanese Manga" href="/japanese" items={japanese} />
+      <SectionRow title="Chinese Manhua" href="/chinese" items={chinese} />
 
       {/* Value Props */}
       <section className="grid gap-4 sm:grid-cols-3">

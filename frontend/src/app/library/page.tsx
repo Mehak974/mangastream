@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Bookmark } from 'lucide-react';
 import MangaCard from '@/components/MangaCard';
@@ -11,11 +11,14 @@ type LibraryItem = {
   cover?: string;
   latestChapter?: string;
   source?: string;
+  genres?: string[];
 };
 
 export default function LibraryPage() {
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sort, setSort] = useState<'recent' | 'az' | 'za'>('recent');
+  const [genre, setGenre] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -35,6 +38,7 @@ export default function LibraryPage() {
                   id: String(m.mangaId || m.id),
                   title: m.title || 'Untitled',
                   cover: m.cover || undefined,
+                  genres: Array.isArray(m.genres) ? m.genres : [],
                 });
               }
             }
@@ -51,13 +55,51 @@ export default function LibraryPage() {
     };
   }, []);
 
+  const genres = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((it) => it.genres?.forEach((g) => set.add(g)));
+    return Array.from(set).sort();
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const base = genre ? items.filter((it) => it.genres?.includes(genre)) : [...items];
+    if (sort === 'az') base.sort((a, b) => a.title.localeCompare(b.title));
+    if (sort === 'za') base.sort((a, b) => b.title.localeCompare(a.title));
+    return base;
+  }, [items, sort, genre]);
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
-      <div className="flex items-center gap-2.5">
-        <Bookmark className="h-6 w-6 text-cyan-400" />
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Your Library</h1>
-          <p className="text-sm text-slate-400">Saved English series synced to your MangaStream account</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <Bookmark className="h-6 w-6 text-cyan-400" />
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Your Library</h1>
+            <p className="text-sm text-slate-400">Saved English series synced to your MangaStream account</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as 'recent' | 'az' | 'za')}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200"
+          >
+            <option value="recent">Recently Added</option>
+            <option value="az">Title A–Z</option>
+            <option value="za">Title Z–A</option>
+          </select>
+          <select
+            value={genre}
+            onChange={(e) => setGenre(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200"
+          >
+            <option value="">All Genres</option>
+            {genres.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -67,9 +109,9 @@ export default function LibraryPage() {
             <div key={i} className="aspect-[2/3] animate-pulse rounded-xl bg-slate-800/70" />
           ))}
         </div>
-      ) : items.length > 0 ? (
+      ) : filteredItems.length > 0 ? (
         <div className="grid grid-cols-4 gap-2.5 sm:gap-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-          {items.map((item) => (
+          {filteredItems.map((item) => (
             <MangaCard key={item.id} {...item} />
           ))}
         </div>

@@ -10,7 +10,7 @@ async function getInitialCatalog() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        query: `query { Page(page: 1, perPage: 24) { media(type: MANGA, sort: ID_DESC, isAdult: false) { id title { english romaji } coverImage { large } chapters } } }`,
+        query: `query { Page(page: 1, perPage: 24) { media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) { id title { english romaji } coverImage { large } chapters } } }`,
       }),
       next: { revalidate: 300 },
     });
@@ -49,7 +49,7 @@ export default async function BrowsePage() {
       <CatalogView
         heading="Catalogue"
         subheading="Browse all English manga, manhwa, and webtoons on MangaStream.pro"
-        defaultSort="ID_DESC"
+        defaultSort="POPULARITY_DESC"
         initialItems={initialItems}
       />
     </Suspense>

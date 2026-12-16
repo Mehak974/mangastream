@@ -330,3 +330,31 @@ enum CommentStatus {
   VISIBLE
   HIDDEN
 }
+
+model HomeSectionCache {
+  id            String   @id @default(cuid())
+  section       String   // "LATEST" | "KR" | "JP" | "CN"
+  mangaId       String
+  title         String
+  cover         String?
+  latestChapter String?
+  position      Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@index([section, position])
+}
+
+model CachedSeries {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  englishTitle String
+  altTitles    String[] @default([])
+  cover        String?
+  description  String?
+  tags         String[] @default([])
+  genres       String[] @default([])
+  rating       Float?
+  status       String?
+  bestServer   String?
+  updatedAt    DateTime @updatedAt
+}
