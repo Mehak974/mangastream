@@ -548,7 +548,7 @@ app.get('/api/manga/map', rateLimit(60000, 30), async (req, res) => {
   } catch (err) { console.error('Mapping failed:', err.message); res.status(500).json({ error: err.message }); }
 });
 
-app.get('/api/manga/source-chapters', rateLimit(60000, 20), async (req, res) => {
+app.get('/api/manga/source-chapters', rateLimit(60000, 60), async (req, res) => {
   const { title, source: sid } = req.query;
   if (!title || !sid) return res.status(400).json({ error: 'title and source required' });
   if (isBlockedManga(title)) return res.status(404).json({ error: 'Content unavailable due to copyright request' });
@@ -564,15 +564,6 @@ app.get('/api/manga/source-chapters', rateLimit(60000, 20), async (req, res) => 
     }
     const mr = (await db.query('SELECT source_slug FROM source_mappings WHERE manga_id=$1 AND source_id=$2', [mangaId, helpers.san(sid, 50)])).rows;
     let url = mr.length ? mr[0].source_slug : null;
-
-    if (url && !helpers.isGoodMatch(title, url)) {
-      console.warn(`[source-chapters] Purging poisoned mapping "${url}" for "${title}"`);
-      await db.query('DELETE FROM source_mappings WHERE manga_id=$1 AND source_id=$2', [mangaId, sid]);
-      await db.query('DELETE FROM chapters_cache WHERE manga_id=$1 AND source_id=$2', [mangaId, sid]);
-      await cache.del('chapter_list', redisKey);
-      url = null;
-      cached = null;
-    }
 
     if (cached && (Date.now() - cachedTs) < cache.TTL.chapter_list * 1000 && cached.chapters?.length) {
       res.setHeader('Cache-Control', 'public, max-age=43200'); // 12 hours
