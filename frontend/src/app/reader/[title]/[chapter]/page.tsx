@@ -122,6 +122,14 @@ export default function ChapterReaderPage({
       setLoading(false);
       return;
     }
+    try {
+      const savedChapters = sessionStorage.getItem(`ms_chapters_${title}`);
+      if (savedChapters) {
+        const parsed = JSON.parse(savedChapters);
+        if (Array.isArray(parsed) && parsed.length > 0) setChapters(parsed);
+      }
+    } catch {}
+
     const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
     const seriesName = decodeURIComponent(title).replace(/-/g, ' ');
     const sourceParam = searchParams.get('source') || '';
