@@ -45,6 +45,7 @@ function SectionRow({
 
 async function getSectionFromDb(
   section: 'LATEST' | 'KR' | 'JP' | 'CN',
+  sort: string,
   country?: string
 ): Promise<MangaItem[]> {
   try {
@@ -68,7 +69,7 @@ async function getSectionFromDb(
       }));
     }
 
-    const fresh = (await getInitialCatalog({ sort: 'ID_DESC', country })).slice(0, 10);
+    const fresh = (await getInitialCatalog({ sort, country })).slice(0, 10);
     if (fresh.length > 0) {
       await prisma.homeSectionCache.deleteMany({ where: { section } });
       await prisma.homeSectionCache.createMany({
@@ -84,16 +85,16 @@ async function getSectionFromDb(
     }
     return fresh;
   } catch {
-    return (await getInitialCatalog({ sort: 'ID_DESC', country })).slice(0, 10);
+    return (await getInitialCatalog({ sort, country })).slice(0, 10);
   }
 }
 
 export default async function HomePage() {
   const [latest, korean, japanese, chinese] = await Promise.all([
-    getSectionFromDb('LATEST'),
-    getSectionFromDb('KR', 'KR'),
-    getSectionFromDb('JP', 'JP'),
-    getSectionFromDb('CN', 'CN'),
+    getSectionFromDb('LATEST', 'TRENDING_DESC'),
+    getSectionFromDb('KR', 'POPULARITY_DESC', 'KR'),
+    getSectionFromDb('JP', 'POPULARITY_DESC', 'JP'),
+    getSectionFromDb('CN', 'POPULARITY_DESC', 'CN'),
   ]);
 
   return (

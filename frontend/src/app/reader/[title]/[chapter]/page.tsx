@@ -162,8 +162,14 @@ export default function ChapterReaderPage({
 
   const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
 
+  const norm = (s: string) => decodeURIComponent(s || '').replace(/\/+$/, '').toLowerCase();
+  const normUrl = norm(chapterUrl);
+  const normCh = norm(chapter);
   const currentIdx = chapters.findIndex(
-    (c) => (chapterUrl && c.href === chapterUrl) || c.slug === chapter
+    (c) =>
+      (normUrl && norm(c.href) === normUrl) ||
+      norm(c.slug) === normCh ||
+      (normCh && norm(c.href).endsWith(`/${normCh}`))
   );
   const prevChapter = currentIdx >= 0 && currentIdx < chapters.length - 1 ? chapters[currentIdx + 1] : null;
   const nextChapter = currentIdx > 0 ? chapters[currentIdx - 1] : null;
