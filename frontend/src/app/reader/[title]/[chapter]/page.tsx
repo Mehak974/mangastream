@@ -34,6 +34,7 @@ export default function ChapterReaderPage({
   const [isAtTop, setIsAtTop] = useState(true);
   const [showBar, setShowBar] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [loadedCount, setLoadedCount] = useState(1);
 
   useEffect(() => {
     if (mode !== 'vertical' || images.length === 0) return;
@@ -294,23 +295,17 @@ export default function ChapterReaderPage({
             onClick={() => setShowBar((v) => !v)}
             className="cursor-pointer flex flex-col items-center gap-1"
           >
-            {images.map((src, i) => {
-              const inWindow =
-                activeIdx === 0 ? i < 5 : i >= Math.max(0, activeIdx - 5) && i <= activeIdx + 5;
-              return (
-                <div key={i} data-page-idx={i} className="w-full max-w-3xl">
-                  {inWindow ? (
-                    <img
-                      src={`${apiBase}/api/proxy-image?url=${encodeURIComponent(src)}`}
-                      alt={`Page ${i + 1}`}
-                      className="w-full rounded"
-                    />
-                  ) : (
-                    <div className="w-full h-[800px] rounded bg-slate-900/40" />
-                  )}
-                </div>
-              );
-            })}
+            {images.slice(0, loadedCount).map((src, i) => (
+              <div key={i} data-page-idx={i} className="w-full max-w-3xl">
+                <img
+                  src={`${apiBase}/api/proxy-image?url=${encodeURIComponent(src)}`}
+                  alt={`Page ${i + 1}`}
+                  onLoad={() => setLoadedCount((c) => Math.max(c, i + 2))}
+                  onError={() => setLoadedCount((c) => Math.max(c, i + 2))}
+                  className="w-full rounded"
+                />
+              </div>
+            ))}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
