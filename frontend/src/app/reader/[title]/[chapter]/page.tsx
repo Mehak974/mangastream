@@ -306,6 +306,14 @@ export default function ChapterReaderPage({
                 />
               </div>
             ))}
+            {loadedCount <= images.length && (
+              <div className="flex h-64 w-full max-w-3xl flex-col items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50">
+                <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
+                <p className="text-xs font-medium text-slate-400">
+                  Loading page {loadedCount} of {images.length}...
+                </p>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
