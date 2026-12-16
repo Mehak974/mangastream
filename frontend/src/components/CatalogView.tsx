@@ -70,8 +70,8 @@ export default function CatalogView({
 
   const [queryInput, setQueryInput] = useState(q);
   const [items, setItems] = useState<MangaItem[]>(initialItems || []);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [lastPage, setLastPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(Boolean(initialItems && initialItems.length >= 20));
+  const [lastPage, setLastPage] = useState(initialItems && initialItems.length >= 20 ? 2 : 1);
   const [loading, setLoading] = useState(true);
 
   const updateParams = (updates: Record<string, string | number>) => {
