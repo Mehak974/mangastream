@@ -2,6 +2,32 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+export async function GET() {
+  try {
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ history: [] });
+
+    const existing = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { readingHistory: true },
+    });
+
+    const raw = Array.isArray(existing?.readingHistory) ? existing.readingHistory : [];
+    const history = raw.map((entry) => ({
+      id: entry.mangaId || entry.t || "",
+      title: entry.t || entry.title || entry.mangaId || "Untitled",
+      chapterId: entry.chapterId || "",
+      chapterTitle: entry.chapterTitle || "",
+      updatedAt: entry.time || "",
+    }));
+
+    return NextResponse.json({ history });
+  } catch (error) {
+    console.error("History fetch error:", error);
+    return NextResponse.json({ history: [] });
+  }
+}
+
 export async function POST(req) {
   try {
     const user = await getCurrentUser();

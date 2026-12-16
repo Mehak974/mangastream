@@ -66,14 +66,19 @@ export default function ChapterReaderPage({
 
   useEffect(() => {
     if (!title || !chapter) return;
-    fetch('/api/history', {
+    fetch('/api/history/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        mangaId: title,
-        title: decodeURIComponent(title).replace(/-/g, ' '),
-        chapterId: `${title}/${chapter}`,
-        chapterTitle: decodeURIComponent(chapter).replace(/-/g, ' '),
+        readingHistory: [
+          {
+            mangaId: title,
+            t: decodeURIComponent(title).replace(/-/g, ' '),
+            chapterId: `${title}/${chapter}`,
+            chapterTitle: decodeURIComponent(chapter).replace(/-/g, ' '),
+            time: new Date().toISOString(),
+          },
+        ],
       }),
     }).catch(() => {});
   }, [title, chapter]);
