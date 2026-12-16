@@ -158,6 +158,18 @@ export default function SeriesClient({
                     title: c.title || `Chapter ${c.number || idx + 1}`,
                     url: c.href || c.url,
                   }));
+                  try {
+                    sessionStorage.setItem(
+                      `ms_chapters_${slug}`,
+                      JSON.stringify(
+                        scrapedChapters.map((c) => ({
+                          title: c.title,
+                          href: c.url || '',
+                          slug: `chapter-${c.number}`,
+                        }))
+                      )
+                    );
+                  } catch {}
                   return { ...prev, chapters: scrapedChapters };
                 });
                 return true;

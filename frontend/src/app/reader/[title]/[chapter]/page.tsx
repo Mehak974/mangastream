@@ -122,11 +122,15 @@ export default function ChapterReaderPage({
       setLoading(false);
       return;
     }
+    let hasSavedChapters = false;
     try {
       const savedChapters = sessionStorage.getItem(`ms_chapters_${title}`);
       if (savedChapters) {
         const parsed = JSON.parse(savedChapters);
-        if (Array.isArray(parsed) && parsed.length > 0) setChapters(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setChapters(parsed);
+          hasSavedChapters = true;
+        }
       }
     } catch {}
 
@@ -134,7 +138,8 @@ export default function ChapterReaderPage({
     const seriesName = decodeURIComponent(title).replace(/-/g, ' ');
     const sourceParam = searchParams.get('source') || '';
     const chaptersUrl = `${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(seriesName)}${sourceParam ? `&source=${encodeURIComponent(sourceParam)}` : ''}`;
-    fetch(chaptersUrl)
+    if (!hasSavedChapters) {
+      fetch(chaptersUrl)
       .then((r) => (r.ok ? r.json() : null))
       .then((resData) => {
         const raw = resData?.data?.chapters || resData?.chapters || [];
@@ -149,6 +154,7 @@ export default function ChapterReaderPage({
         }
       })
       .catch(() => {});
+    }
 
     fetch(`${apiBase}/api/chapter/images?url=${encodeURIComponent(chapterUrl)}`)
       .then((res) => (res.ok ? res.json() : { data: { images: [] } }))
