@@ -152,12 +152,19 @@ export default function SeriesClient({
                 if (winner.src !== server) setServer(winner.src);
                 setSeries((prev) => {
                   if (!prev) return prev;
-                  const scrapedChapters = winner.raw.map((c: Record<string, string>, idx: number) => ({
-                    id: c.id || `${slug}-ch-${idx + 1}`,
-                    number: String(c.number || c.chapter || idx + 1),
-                    title: c.title || `Chapter ${c.number || idx + 1}`,
-                    url: c.href || c.url,
-                  }));
+                  const scrapedChapters = winner.raw.map((c: Record<string, string>, idx: number) => {
+                    const num =
+                      c.number ||
+                      c.chapter ||
+                      c.title?.match(/(\d+(?:\.\d+)?)/)?.[1] ||
+                      String(idx + 1);
+                    return {
+                      id: c.id || `${slug}-ch-${idx + 1}`,
+                      number: String(num),
+                      title: c.title || `Chapter ${num}`,
+                      url: c.href || c.url,
+                    };
+                  });
                   try {
                     sessionStorage.setItem(
                       `ms_chapters_${slug}`,
@@ -419,18 +426,40 @@ export default function SeriesClient({
                     .then((r) => (r.ok ? r.json() : null))
                     .then((inspected) => {
                       const raw = inspected?.data?.chapters || inspected?.chapters || [];
+                      const mapped = Array.isArray(raw)
+                        ? raw.map((c: Record<string, string>, idx: number) => {
+                            const num =
+                              c.number ||
+                              c.chapter ||
+                              c.title?.match(/(\d+(?:\.\d+)?)/)?.[1] ||
+                              String(idx + 1);
+                            return {
+                              id: c.id || `${slug}-ch-${idx + 1}`,
+                              number: String(num),
+                              title: c.title || `Chapter ${num}`,
+                              url: c.href || c.url,
+                            };
+                          })
+                        : [];
+                      if (mapped.length > 0) {
+                        try {
+                          sessionStorage.setItem(
+                            `ms_chapters_${slug}`,
+                            JSON.stringify(
+                              mapped.map((c) => ({
+                                title: c.title,
+                                href: c.url || '',
+                                slug: `chapter-${c.number}`,
+                              }))
+                            )
+                          );
+                        } catch {}
+                      }
                       setSeries((prev) =>
                         prev
                           ? {
                               ...prev,
-                              chapters: Array.isArray(raw)
-                                ? raw.map((c: Record<string, string>, idx: number) => ({
-                                    id: c.id || `${slug}-ch-${idx + 1}`,
-                                    number: String(c.number || c.chapter || idx + 1),
-                                    title: c.title || `Chapter ${c.number || idx + 1}`,
-                                    url: c.href || c.url,
-                                  }))
-                                : [],
+                              chapters: mapped,
                             }
                           : prev
                       );
