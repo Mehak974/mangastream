@@ -67,7 +67,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: path === '/' ? 1.0 : 0.8,
   }));
 
-  const remaining = Math.max(0, 500 - staticEntries.length);
+  const remaining = Math.max(0, 2000 - staticEntries.length);
   const slugs = await fetchSeriesSlugs(remaining);
   const seriesEntries: MetadataRoute.Sitemap = slugs.map((slug) => ({
     url: `${SITE_URL}/series/${encodeURIComponent(slug)}`,
@@ -76,5 +76,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...seriesEntries].slice(0, 500);
+  return [...staticEntries, ...seriesEntries].slice(0, 2000);
 }
