@@ -1,8 +1,15 @@
 import { Suspense } from 'react';
 import CatalogView from '@/components/CatalogView';
 import MangaCard from '@/components/MangaCard';
+import { buildMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
+
+export const metadata = buildMetadata({
+  title: 'Browse Catalogue',
+  description: 'Browse all English-translated manga, manhwa, and webtoons on MangaStream.pro.',
+  path: '/browse',
+});
 
 async function getInitialCatalog() {
   try {

@@ -11,7 +11,6 @@ export const metadata: Metadata = {
   ...buildMetadata({
     title: SEO.title,
     description: SEO.description,
-    path: '/',
   }),
   title: {
     default: SEO.title,

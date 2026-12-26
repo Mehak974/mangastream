@@ -3,8 +3,19 @@ import { Flame, Sparkles, Zap, ShieldCheck, ArrowRight } from 'lucide-react';
 import MangaCard from '@/components/MangaCard';
 import { getInitialCatalog } from '@/lib/catalog-ssr';
 import { prisma } from '@/lib/prisma';
+import { buildMetadata } from '@/lib/seo';
+import { SEO } from '@/lib/site-config';
 
 export const revalidate = 3600; // 1 hour ISR; DB controls 24h LATEST & permanent KR/JP/CN
+
+export const metadata = {
+  ...buildMetadata({
+    title: SEO.title,
+    description: SEO.description,
+    path: '/',
+  }),
+  title: { absolute: SEO.title },
+};
 
 type MangaItem = {
   id: string;

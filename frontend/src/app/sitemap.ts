@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/site-config';
 import { toSlug } from '@/components/MangaCard';
 
-export const revalidate = 86400; // 24 hours
+export const dynamic = 'force-dynamic';
 
 const STATIC_PATHS = [
   '/',
@@ -20,42 +20,17 @@ const STATIC_PATHS = [
   '/terms',
 ];
 
-async function fetchSeriesSlugs(limit: number): Promise<string[]> {
-  const slugs: string[] = [];
-  const perPage = 50;
-  const maxPages = Math.ceil(limit / perPage);
+import fs from 'fs';
+import path from 'path';
 
-  for (let page = 1; page <= maxPages && slugs.length < limit; page++) {
-    try {
-      const res = await fetch('https://graphql.anilist.co', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: `query ($page: Int, $perPage: Int) {
-            Page(page: $page, perPage: $perPage) {
-              media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) {
-                title { english romaji }
-              }
-            }
-          }`,
-          variables: { page, perPage },
-        }),
-        next: { revalidate: 86400 },
-      });
-      if (!res.ok) break;
-      const json = await res.json();
-      const media = json?.data?.Page?.media || [];
-      if (media.length === 0) break;
-      for (const m of media) {
-        const title = m?.title?.english || m?.title?.romaji;
-        if (title) slugs.push(toSlug(title));
-        if (slugs.length >= limit) break;
-      }
-    } catch {
-      break;
-    }
+async function fetchSeriesSlugs(limit: number): Promise<string[]> {
+  try {
+    const raw = fs.readFileSync(path.join(process.cwd(), 'meta_slugs.json'), 'utf8');
+    const slugs = JSON.parse(raw);
+    return Array.isArray(slugs) ? slugs.slice(0, limit) : [];
+  } catch {
+    return [];
   }
-  return Array.from(new Set(slugs)).slice(0, limit);
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

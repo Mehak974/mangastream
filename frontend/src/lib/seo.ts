@@ -59,16 +59,17 @@ export function getDomainSiteName(_domain?: string): string {
 export function buildMetadata({
   title,
   description = DEFAULT_DESCRIPTION,
-  path = "/",
+  path,
   type = "website",
   image = DEFAULT_OG_IMAGE,
   noIndex = false,
   domain,
 }: BuildMetadataInput): Metadata {
-  const cleanPath = path.startsWith("/") ? path : `/${path}`;
   const activeDomain = domain || (SITE_URL ? new URL(SITE_URL).host : "mangastream.pro");
   const domainUrl = `https://${activeDomain}`;
-  const canonicalUrl = `${domainUrl}${cleanPath}`;
+  const canonicalUrl = path
+    ? `${domainUrl}${path.startsWith("/") ? path : `/${path}`}`
+    : undefined;
   const imageUrl = image?.startsWith("http") ? image : `${domainUrl}${image?.startsWith("/") ? image : `/${image}`}`;
   const siteName = getDomainSiteName(activeDomain);
 
@@ -76,12 +77,10 @@ export function buildMetadata({
     metadataBase: new URL(domainUrl),
     title,
     description,
-    alternates: {
-      canonical: canonicalUrl,
-    },
+    ...(canonicalUrl ? { alternates: { canonical: canonicalUrl } } : {}),
     openGraph: {
       type,
-      url: canonicalUrl,
+      ...(canonicalUrl ? { url: canonicalUrl } : {}),
       title,
       description,
       siteName,
