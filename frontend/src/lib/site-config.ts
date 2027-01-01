@@ -87,3 +87,5 @@ export const SITE_URL = siteConfig.url.replace(/\/+$/, '');
 export const SEO = siteConfig.seo;
 export const THEME = siteConfig.theme;
 export const ADS = siteConfig.ads;
+export const HILLTOP_DIRECT_LINK = ADS.hilltopDirectLink || '';
+export const HILLTOP_VAST_URL = ADS.hilltopVastUrl || '';

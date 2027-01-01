@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/seo';
+import { getSeriesMetadataSsr } from '@/lib/series-ssr';
 
 export async function generateMetadata({
   params,
@@ -10,38 +11,12 @@ export async function generateMetadata({
   const decoded = decodeURIComponent(title).replace(/-/g, ' ');
   const fallbackTitle = decoded.replace(/\b\w/g, (c) => c.toUpperCase());
 
-  let seriesTitle = fallbackTitle;
-  let description = `Read ${fallbackTitle} in English HD on MangaStream.pro.`;
-  let image: string | undefined;
-
-  try {
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: `query ($search: String) {
-          Media(search: $search, type: MANGA) {
-            title { english romaji }
-            description(asHtml: false)
-            coverImage { large }
-          }
-        }`,
-        variables: { search: decoded },
-      }),
-      next: { revalidate: 86400 },
-    });
-    if (res.ok) {
-      const json = await res.json();
-      const media = json?.data?.Media;
-      if (media) {
-        seriesTitle = media.title?.english || media.title?.romaji || fallbackTitle;
-        if (media.description) {
-          description = media.description.replace(/<[^>]+>/g, '').slice(0, 160);
-        }
-        image = media.coverImage?.large || undefined;
-      }
-    }
-  } catch {}
+  const series = await getSeriesMetadataSsr(title);
+  const seriesTitle = series?.title || fallbackTitle;
+  const description = series?.description
+    ? series.description.slice(0, 160)
+    : `Read ${seriesTitle} in English HD on MangaStream.pro.`;
+  const image = series?.cover || undefined;
 
   return buildMetadata({
     title: `${seriesTitle} — Read English Chapters`,

@@ -1,4 +1,4 @@
-import { buildMetadata } from '@/lib/seo';
+import { buildMetadata, faqSchema } from '@/lib/seo';
 
 export const metadata = buildMetadata({
   title: 'Frequently Asked Questions',
@@ -110,8 +110,16 @@ const FAQ_SECTIONS = [
 ];
 
 export default function FaqPage() {
+  const faqJsonLd = faqSchema(
+    FAQ_SECTIONS.flatMap((s) => s.items.map((i) => ({ question: i.q, answer: i.a })))
+  );
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       <div className="space-y-3 border-b border-slate-800 pb-6">
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Frequently Asked Questions</h1>
         <p className="text-slate-400">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { withRole } from '@/lib/api-guard';
 
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get('slug');
@@ -8,7 +9,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ series });
 }
 
-export async function POST(req: NextRequest) {
+export const POST = withRole('ADMIN', async (req: NextRequest) => {
   try {
     const body = await req.json();
     const {
@@ -56,4 +57,4 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Failed to cache series' }, { status: 500 });
   }
-}
+});

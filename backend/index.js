@@ -296,6 +296,8 @@ app.get('/robots.txt', (req, res) => {
   res.setHeader('Content-Type', 'text/plain');
   res.send(`User-agent: *
 Allow: /api/proxy-image
+Allow: /api/anilist
+Allow: /api/manga/source-chapters
 Disallow: /
 `);
 });

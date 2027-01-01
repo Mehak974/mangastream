@@ -63,7 +63,7 @@ async function fetchAnilistInner(query, variables, retries = 2, delay = 1000) {
   for (let i = 0; i < retries; i++) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
 
       const url = `${API_BASE.replace(/\/$/, '')}/api/anilist`;
       const res = await fetch(url, {
@@ -333,6 +333,7 @@ async function fetchKitsuFallback(variables = {}) {
         countryOfOrigin: country,
         country,
         t: title,
+        description: attr.synopsis || attr.description || "",
         g: defaultGenre,
         ch: attr.chapterCount ? `Ch ${attr.chapterCount}` : "Ongoing",
         hot: (attr.userCount || 0) > 2000,

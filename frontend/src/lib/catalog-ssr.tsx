@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import CatalogView from '@/components/CatalogView';
 import MangaCard from '@/components/MangaCard';
+import { getMangaList, isExplicitNSFW } from '@/utils/anilist';
 
 type CatalogSsrProps = {
   heading: string;
@@ -20,26 +21,24 @@ export async function getInitialCatalog({
   status?: string;
 }) {
   try {
-    const args = [`type: MANGA`, `sort: ${sort}`, `isAdult: false`];
-    if (country) args.push(`countryOfOrigin: ${country}`);
-    if (status) args.push(`status: ${status}`);
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        query: `query { Page(page: 1, perPage: 24) { media(${args.join(', ')}) { id title { english romaji } coverImage { large } chapters } } }`,
-      }),
-      next: { revalidate: 300 },
+    const data = await getMangaList({
+      page: 1,
+      perPage: 24,
+      sort: [sort],
+      countryOfOrigin: country,
+      status,
     });
-    if (!res.ok) return [];
-    const json = await res.json();
-    const list = json?.data?.Page?.media || [];
-    return list.map((m: { id: number; title?: { english?: string; romaji?: string }; coverImage?: { large?: string }; chapters?: number }) => ({
-      id: String(m.id),
-      title: m.title?.english || m.title?.romaji || 'Untitled',
-      cover: m.coverImage?.large || undefined,
-      latestChapter: m.chapters ? `Ch. ${m.chapters}` : undefined,
-    }));
+    const list = Array.isArray(data?.media) ? data.media : [];
+    return list
+      .filter((m: { isAdult?: boolean; genres?: string[]; t?: string; tags?: string[] }) =>
+        !isExplicitNSFW(m.genres || [], m.t || '', { tags: m.tags || [], isAdult: m.isAdult })
+      )
+      .map((m: { id: string; t?: string; cover?: string; ch?: string }) => ({
+        id: String(m.id),
+        title: m.t || 'Untitled',
+        cover: m.cover || undefined,
+        latestChapter: m.ch && m.ch !== 'Ongoing' ? m.ch : undefined,
+      }));
   } catch {
     return [];
   }

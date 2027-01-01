@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { buildMetadata } from '@/lib/seo';
 import { toSlug } from '@/components/MangaCard';
+import { getMangaList, isExplicitNSFW } from '@/utils/anilist';
 
 export const revalidate = 86400;
 
@@ -34,27 +35,14 @@ async function getPopularSeries(limit = 487): Promise<{ title: string; slug: str
 
   for (let page = 1; page <= maxPages && results.length < limit; page++) {
     try {
-      const res = await fetch('https://graphql.anilist.co', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: `query ($page: Int, $perPage: Int) {
-            Page(page: $page, perPage: $perPage) {
-              media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) {
-                title { english romaji }
-              }
-            }
-          }`,
-          variables: { page, perPage },
-        }),
-        next: { revalidate: 86400 },
-      });
-      if (!res.ok) break;
-      const json = await res.json();
-      const media = json?.data?.Page?.media || [];
+      const data = await getMangaList({ page, perPage, sort: ['POPULARITY_DESC'] });
+      const media = Array.isArray(data?.media) ? data.media : [];
       if (media.length === 0) break;
       for (const m of media) {
-        const title = m?.title?.english || m?.title?.romaji;
+        if (isExplicitNSFW(m.genres || [], m.t || '', { tags: m.tags || [], isAdult: m.isAdult })) {
+          continue;
+        }
+        const title = m?.t;
         if (!title) continue;
         const slug = toSlug(title);
         if (!seen.has(slug)) {

@@ -119,7 +119,7 @@ type JsonLdObject = Record<string, unknown>;
  * knowledge-panel eligibility.
  */
 export function organizationSchema(domain?: string): JsonLdObject {
-  const activeDomain = domain || (SITE_URL ? new URL(SITE_URL).host : "mangareader.pro");
+  const activeDomain = domain || (SITE_URL ? new URL(SITE_URL).host : "mangastream.pro");
   const siteUrl = `https://${activeDomain}`;
   const siteName = getDomainSiteName(activeDomain);
 
@@ -137,7 +137,7 @@ export function organizationSchema(domain?: string): JsonLdObject {
  * search box pointing at the browse page.
  */
 export function websiteSchema(domain?: string): JsonLdObject {
-  const activeDomain = domain || (SITE_URL ? new URL(SITE_URL).host : "mangareader.pro");
+  const activeDomain = domain || (SITE_URL ? new URL(SITE_URL).host : "mangastream.pro");
   const siteUrl = `https://${activeDomain}`;
   const siteName = getDomainSiteName(activeDomain);
 
@@ -289,11 +289,11 @@ export type MangaSchemaInput = {
  * Uses Book type with Manga-specific properties.
  */
 export function mangaSchema(manga: MangaSchemaInput): JsonLdObject {
-  const activeDomain = manga.domain || (SITE_URL ? new URL(SITE_URL).host : "mangareader.pro");
+  const activeDomain = manga.domain || (SITE_URL ? new URL(SITE_URL).host : "mangastream.pro");
   const siteUrl = `https://${activeDomain}`;
   const siteName = getDomainSiteName(activeDomain);
 
-  const url = `${siteUrl}/manga/${manga.slug}`;
+  const url = `${siteUrl}/series/${manga.slug}`;
   const imageUrl = manga.coverImage
     ? manga.coverImage.startsWith("http")
       ? manga.coverImage
@@ -333,7 +333,7 @@ export function mangaSchema(manga: MangaSchemaInput): JsonLdObject {
       "@type": "ReadAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${siteUrl}/manga/${manga.slug}`,
+        urlTemplate: `${siteUrl}/series/${manga.slug}`,
         actionPlatform: [
           "http://schema.org/DesktopWebPlatform",
           "http://schema.org/MobileWebPlatform",
@@ -395,7 +395,7 @@ export type ChapterSchemaInput = {
  * Chapter schema — for chapter pages to link to parent series.
  */
 export function chapterSchema(chapter: ChapterSchemaInput): JsonLdObject {
-  const activeDomain = chapter.domain || (SITE_URL ? new URL(SITE_URL).host : "mangareader.pro");
+  const activeDomain = chapter.domain || (SITE_URL ? new URL(SITE_URL).host : "mangastream.pro");
   const siteUrl = `https://${activeDomain}`;
   const siteName = getDomainSiteName(activeDomain);
 
@@ -412,7 +412,7 @@ export function chapterSchema(chapter: ChapterSchemaInput): JsonLdObject {
     isPartOf: {
       "@type": "CreativeWorkSeries",
       name: chapter.mangaTitle,
-      url: absoluteUrl(`/manga/${chapter.mangaSlug}`, activeDomain),
+      url: absoluteUrl(`/series/${chapter.mangaSlug}`, activeDomain),
     },
     publisher: {
       "@type": "Organization",

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import CatalogView from '@/components/CatalogView';
 import MangaCard from '@/components/MangaCard';
+import { getInitialCatalog } from '@/lib/catalog-ssr';
 import { buildMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
@@ -11,32 +12,8 @@ export const metadata = buildMetadata({
   path: '/browse',
 });
 
-async function getInitialCatalog() {
-  try {
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        query: `query { Page(page: 1, perPage: 24) { media(type: MANGA, sort: POPULARITY_DESC, isAdult: false) { id title { english romaji } coverImage { large } chapters } } }`,
-      }),
-      next: { revalidate: 300 },
-    });
-    if (!res.ok) return [];
-    const json = await res.json();
-    const list = json?.data?.Page?.media || [];
-    return list.map((m: { id: number; title?: { english?: string; romaji?: string }; coverImage?: { large?: string }; chapters?: number }) => ({
-      id: String(m.id),
-      title: m.title?.english || m.title?.romaji || 'Untitled',
-      cover: m.coverImage?.large || undefined,
-      latestChapter: m.chapters ? `Ch. ${m.chapters}` : undefined,
-    }));
-  } catch {
-    return [];
-  }
-}
-
 export default async function BrowsePage() {
-  const initialItems = await getInitialCatalog();
+  const initialItems = await getInitialCatalog({ sort: 'POPULARITY_DESC' });
   return (
     <Suspense
       fallback={

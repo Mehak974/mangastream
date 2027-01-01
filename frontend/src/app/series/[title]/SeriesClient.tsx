@@ -10,6 +10,7 @@ type Chapter = {
   number: string;
   title: string;
   date?: string;
+  url?: string;
 };
 
 type SeriesDetail = {
@@ -36,16 +37,18 @@ const SERVERS = [
 export default function SeriesClient({
   titleParam,
   initialSeries = null,
+  initialServer = 'manganato',
 }: {
   titleParam: string;
   initialSeries?: SeriesDetail | null;
+  initialServer?: string;
 }) {
   const decoded = decodeURIComponent(titleParam).replace(/-/g, ' ');
   const slug = toSlug(decoded);
 
   const [series, setSeries] = useState<SeriesDetail | null>(initialSeries);
   const [loading, setLoading] = useState(!initialSeries);
-  const [server, setServer] = useState('manganato');
+  const [server, setServer] = useState(initialServer || 'manganato');
   const [chaptersLoading, setChaptersLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [inLibrary, setInLibrary] = useState(false);
@@ -55,12 +58,121 @@ export default function SeriesClient({
 
   useEffect(() => {
     let active = true;
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
+    const hasInitialChapters = Boolean(initialSeries?.chapters && initialSeries.chapters.length > 0);
+
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : null))
       .then((u) => {
         if (active && u?.user) setIsLoggedIn(true);
       })
       .catch(() => {});
+
+    const fetchUserSeriesState = (mangaId: string) => {
+      fetch('/api/library')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((libRes) => {
+          if (!active || !Array.isArray(libRes?.data)) return;
+          const foundInLib = libRes.data.some((lib: { manga?: { mangaId?: string }[] }) =>
+            Array.isArray(lib?.manga) && lib.manga.some((entry) => String(entry.mangaId) === String(mangaId))
+          );
+          if (foundInLib) setInLibrary(true);
+        })
+        .catch(() => {});
+
+      fetch(`/api/notes/${encodeURIComponent(String(mangaId))}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((nData) => {
+          if (active && nData?.data?.content) setNote(nData.data.content);
+        })
+        .catch(() => {});
+    };
+
+    const tryFetchChapters = async (queryTitle: string) => {
+      const tryOrder = [server, ...SERVERS.map((s) => s.id).filter((id) => id !== server)];
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const winner = await Promise.any(
+          tryOrder.map(async (src) => {
+            const r = await fetch(
+              `${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(queryTitle)}&source=${src}`,
+              { signal: controller.signal }
+            );
+            if (!r.ok) throw new Error('not ok');
+            const inspected = await r.json();
+            const raw = inspected?.data?.chapters || inspected?.chapters || [];
+            if (!Array.isArray(raw) || raw.length === 0) throw new Error('empty');
+            return { src, raw };
+          })
+        );
+        clearTimeout(timer);
+        controller.abort();
+        if (!active) return true;
+        if (winner.src !== server) setServer(winner.src);
+        setSeries((prev) => {
+          if (!prev) return prev;
+          const scrapedChapters = winner.raw.map((c: Record<string, string>, idx: number) => {
+            const num =
+              c.number ||
+              c.chapter ||
+              c.title?.match(/(\d+(?:\.\d+)?)/)?.[1] ||
+              String(idx + 1);
+            return {
+              id: c.id || `${slug}-ch-${idx + 1}`,
+              number: String(num),
+              title: c.title || `Chapter ${num}`,
+              url: c.href || c.url,
+            };
+          });
+          try {
+            sessionStorage.setItem(
+              `ms_chapters_${slug}`,
+              JSON.stringify(
+                scrapedChapters.map((c) => ({
+                  title: c.title,
+                  href: c.url || '',
+                  slug: `chapter-${c.number}`,
+                }))
+              )
+            );
+          } catch {}
+          return { ...prev, chapters: scrapedChapters };
+        });
+        return true;
+      } catch {
+        clearTimeout(timer);
+        return false;
+      }
+    };
+
+    if (hasInitialChapters && initialSeries?.chapters) {
+      try {
+        sessionStorage.setItem(
+          `ms_chapters_${slug}`,
+          JSON.stringify(
+            initialSeries.chapters.map((c) => ({
+              title: c.title,
+              href: c.url || '',
+              slug: `chapter-${c.number}`,
+            }))
+          )
+        );
+      } catch {}
+    }
+
+    if (initialSeries?.cover) {
+      fetchUserSeriesState(initialSeries.id);
+      if (!hasInitialChapters) {
+        setChaptersLoading(true);
+        tryFetchChapters(initialSeries.title).finally(() => {
+          if (active) setChaptersLoading(false);
+        });
+      }
+      return () => {
+        active = false;
+      };
+    }
 
     fetch(`/api/manga/browse?search=${encodeURIComponent(decoded)}&perPage=1`)
       .then((res) => (res.ok ? res.json() : null))
@@ -81,22 +193,17 @@ export default function SeriesClient({
             ongoing: m.ongoing ?? prev?.ongoing,
             rating: m.rating ?? prev?.rating,
             ch: m.ch || prev?.ch,
-            chapters: Array.isArray(m.chapters) ? m.chapters : prev?.chapters || [],
+            chapters:
+              prev?.chapters && prev.chapters.length > 0
+                ? prev.chapters
+                : Array.isArray(m.chapters)
+                  ? m.chapters
+                  : [],
           }));
 
-          fetch('/api/library')
-            .then((r) => (r.ok ? r.json() : null))
-            .then((libRes) => {
-              if (!active || !Array.isArray(libRes?.data)) return;
-              const foundInLib = libRes.data.some((lib: { manga?: { mangaId?: string }[] }) =>
-                Array.isArray(lib?.manga) && lib.manga.some((entry) => String(entry.mangaId) === String(m.id))
-              );
-              if (foundInLib) setInLibrary(true);
-            })
-            .catch(() => {});
+          fetchUserSeriesState(String(m.id));
 
-          // Fetch description & English title from AniList via backend proxy, then scrape chapters
-          const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
+          // Fetch description & English title from AniList via backend proxy, then scrape chapters if needed
           const aniPromise = fetch(`${apiBase}/api/anilist`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -125,84 +232,20 @@ export default function SeriesClient({
             })
             .catch(() => undefined);
 
-          // Fetch real scraped chapters from backend, falling back across servers and English title if empty
-          setChaptersLoading(true);
-          (async () => {
-            const tryOrder = [server, ...SERVERS.map((s) => s.id).filter((id) => id !== server)];
-            const tryFetchChapters = async (queryTitle: string) => {
-              const controller = new AbortController();
-              const timer = setTimeout(() => controller.abort(), 7000);
-              try {
-                const winner = await Promise.any(
-                  tryOrder.map(async (src) => {
-                    const r = await fetch(
-                      `${apiBase}/api/manga/source-chapters?title=${encodeURIComponent(queryTitle)}&source=${src}`,
-                      { signal: controller.signal }
-                    );
-                    if (!r.ok) throw new Error('not ok');
-                    const inspected = await r.json();
-                    const raw = inspected?.data?.chapters || inspected?.chapters || [];
-                    if (!Array.isArray(raw) || raw.length === 0) throw new Error('empty');
-                    return { src, raw };
-                  })
-                );
-                clearTimeout(timer);
-                controller.abort();
-                if (!active) return true;
-                if (winner.src !== server) setServer(winner.src);
-                setSeries((prev) => {
-                  if (!prev) return prev;
-                  const scrapedChapters = winner.raw.map((c: Record<string, string>, idx: number) => {
-                    const num =
-                      c.number ||
-                      c.chapter ||
-                      c.title?.match(/(\d+(?:\.\d+)?)/)?.[1] ||
-                      String(idx + 1);
-                    return {
-                      id: c.id || `${slug}-ch-${idx + 1}`,
-                      number: String(num),
-                      title: c.title || `Chapter ${num}`,
-                      url: c.href || c.url,
-                    };
-                  });
-                  try {
-                    sessionStorage.setItem(
-                      `ms_chapters_${slug}`,
-                      JSON.stringify(
-                        scrapedChapters.map((c) => ({
-                          title: c.title,
-                          href: c.url || '',
-                          slug: `chapter-${c.number}`,
-                        }))
-                      )
-                    );
-                  } catch {}
-                  return { ...prev, chapters: scrapedChapters };
-                });
-                return true;
-              } catch {
-                clearTimeout(timer);
-                return false;
+          if (!hasInitialChapters) {
+            setChaptersLoading(true);
+            (async () => {
+              const found = await tryFetchChapters(resolvedTitle);
+              if (!found && active) {
+                const englishTitle = await aniPromise;
+                if (englishTitle && englishTitle.toLowerCase() !== resolvedTitle.toLowerCase()) {
+                  await tryFetchChapters(englishTitle);
+                }
               }
-            };
-
-            const found = await tryFetchChapters(resolvedTitle);
-            if (!found && active) {
-              const englishTitle = await aniPromise;
-              if (englishTitle && englishTitle.toLowerCase() !== resolvedTitle.toLowerCase()) {
-                await tryFetchChapters(englishTitle);
-              }
-            }
-          })().finally(() => {
-            if (active) setChaptersLoading(false);
-          });
-
-          fetch(`/api/notes/${encodeURIComponent(String(m.id))}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((nData) => {
-              if (active && nData?.data?.content) setNote(nData.data.content);
-            })
-            .catch(() => {});
+            })().finally(() => {
+              if (active) setChaptersLoading(false);
+            });
+          }
         }
       })
       .catch(() => {})

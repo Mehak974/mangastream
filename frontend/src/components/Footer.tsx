@@ -20,6 +20,10 @@ export default function Footer() {
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <Link href="/browse" className="hover:text-cyan-400 transition">Catalog</Link>
             <Link href="/trending" className="hover:text-cyan-400 transition">Popular</Link>
+            <Link href="/completed" className="hover:text-cyan-400 transition">Completed</Link>
+            <Link href="/korean" className="hover:text-cyan-400 transition">Korean Manhwa</Link>
+            <Link href="/japanese" className="hover:text-cyan-400 transition">Japanese Manga</Link>
+            <Link href="/chinese" className="hover:text-cyan-400 transition">Chinese Manhua</Link>
             <Link href="/about" className="hover:text-cyan-400 transition">About</Link>
             <Link href="/faq" className="hover:text-cyan-400 transition">FAQ</Link>
             <Link href="/dmca" className="hover:text-cyan-400 transition">DMCA</Link>

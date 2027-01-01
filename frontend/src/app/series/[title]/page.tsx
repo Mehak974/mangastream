@@ -1,55 +1,78 @@
+import { notFound } from 'next/navigation';
 import SeriesClient from './SeriesClient';
+import { toSlug } from '@/components/MangaCard';
+import { isBlockedManga } from '@/lib/dmcaBlacklist';
+import { mangaSchema, breadcrumbSchema } from '@/lib/seo';
+import { getSeriesMetadataSsr, getSeriesChaptersSsr } from '@/lib/series-ssr';
 
 export const revalidate = 3600;
 
-async function getSeriesSsr(titleParam: string) {
-  const search = decodeURIComponent(titleParam).replace(/-/g, ' ');
-  try {
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        query: `query ($search: String) {
-          Media(search: $search, type: MANGA, isAdult: false) {
-            id
-            title { english romaji }
-            description(asHtml: false)
-            coverImage { large }
-            genres
-            countryOfOrigin
-            status
-            averageScore
-            chapters
-          }
-        }`,
-        variables: { search },
-      }),
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const m = json?.data?.Media;
-    if (!m) return null;
-    return {
-      id: String(m.id),
-      title: m.title?.english || m.title?.romaji || search,
-      description: m.description ? m.description.replace(/<[^>]+>/g, '') : undefined,
-      cover: m.coverImage?.large || undefined,
-      genres: Array.isArray(m.genres) ? m.genres : [],
-      tags: [],
-      country: m.countryOfOrigin || undefined,
-      ongoing: m.status === 'RELEASING',
-      rating: m.averageScore ? Number((m.averageScore / 20).toFixed(1)) : undefined,
-      ch: m.chapters ? String(m.chapters) : undefined,
-      chapters: [],
-    };
-  } catch {
-    return null;
-  }
-}
-
 export default async function SeriesPage({ params }: { params: Promise<{ title: string }> }) {
   const { title } = await params;
-  const initialSeries = await getSeriesSsr(title);
-  return <SeriesClient titleParam={title} initialSeries={initialSeries} />;
+  if (isBlockedManga(title)) {
+    notFound();
+  }
+
+  const decoded = decodeURIComponent(title).replace(/-/g, ' ').trim();
+  const meta = await getSeriesMetadataSsr(title);
+  const lookupTitle = meta?.title || decoded;
+  const slug = toSlug(lookupTitle || decoded);
+  const { chapters, server } = await getSeriesChaptersSsr(lookupTitle, slug);
+
+  if (!meta && chapters.length === 0) {
+    notFound();
+  }
+
+  const initialSeries = meta
+    ? { ...meta, chapters }
+    : {
+        id: slug,
+        title: decoded.replace(/\b\w/g, (c) => c.toUpperCase()),
+        chapters,
+      };
+
+  const encodedTitle = encodeURIComponent(title);
+  const categoryLabel =
+    initialSeries.country === 'KR'
+      ? 'Korean Manhwa'
+      : initialSeries.country === 'CN'
+        ? 'Chinese Manhua'
+        : 'Japanese Manga';
+  const categoryPath =
+    initialSeries.country === 'KR'
+      ? '/korean'
+      : initialSeries.country === 'CN'
+        ? '/chinese'
+        : '/japanese';
+
+  const seriesJsonLd = mangaSchema({
+    title: initialSeries.title,
+    slug: encodedTitle,
+    description: initialSeries.description,
+    coverImage: initialSeries.cover,
+    genres: initialSeries.genres,
+    status: initialSeries.ongoing ? 'Ongoing' : 'Completed',
+    chapters: chapters.length || undefined,
+    rating: initialSeries.rating,
+  });
+
+  const crumbJsonLd = breadcrumbSchema([
+    { name: 'Home', url: '/' },
+    { name: categoryLabel, url: categoryPath },
+    { name: initialSeries.title, url: `/series/${encodedTitle}` },
+  ]);
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(seriesJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbJsonLd) }}
+      />
+      <SeriesClient titleParam={title} initialSeries={initialSeries} initialServer={server} />
+    </>
+  );
 }
