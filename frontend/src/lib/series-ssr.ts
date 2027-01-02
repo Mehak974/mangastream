@@ -150,7 +150,7 @@ export const getSeriesChaptersSsr = cache(
     if (!base || !title) return { chapters: [], server: 'manganato' };
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
+    const timer = setTimeout(() => controller.abort(), 6000);
     try {
       const winner = await Promise.any(
         SERIES_SERVERS.map(async (src) => {

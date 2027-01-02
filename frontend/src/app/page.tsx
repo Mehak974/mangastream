@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Flame, Sparkles, Zap, ShieldCheck, ArrowRight } from 'lucide-react';
-import MangaCard from '@/components/MangaCard';
+import MangaCard, { toSlug } from '@/components/MangaCard';
 import { getInitialCatalog } from '@/lib/catalog-ssr';
+import { isExcludedFromDiscovery } from '@/lib/excludedSlugs';
 import { prisma } from '@/lib/prisma';
 import { buildMetadata } from '@/lib/seo';
 import { SEO } from '@/lib/site-config';
@@ -54,6 +55,24 @@ function SectionRow({
   );
 }
 
+async function fetchCleanHomeSection(sort: string, country?: string): Promise<MangaItem[]> {
+  const seen = new Set<string>();
+  const items: MangaItem[] = [];
+  for (let page = 1; page <= 3 && items.length < 10; page++) {
+    const batch = await getInitialCatalog({ sort, country, page, perPage: 50 });
+    if (!batch.length) break;
+    for (const item of batch as MangaItem[]) {
+      if (isExcludedFromDiscovery(item.title)) continue;
+      const slug = toSlug(item.title);
+      if (seen.has(slug)) continue;
+      seen.add(slug);
+      items.push(item);
+      if (items.length >= 10) break;
+    }
+  }
+  return items;
+}
+
 async function getSectionFromDb(
   section: 'LATEST' | 'KR' | 'JP' | 'CN',
   sort: string,
@@ -71,8 +90,10 @@ async function getSectionFromDb(
       cached.length > 0 &&
       Date.now() - new Date(cached[0].updatedAt).getTime() > 24 * 60 * 60 * 1000;
 
-    if (cached.length > 0 && !isLatestExpired) {
-      return cached.map((c) => ({
+    const cleanCached = cached.filter((c) => !isExcludedFromDiscovery(c.title));
+
+    if (!isLatestExpired && cleanCached.length === 10 && cleanCached.length === cached.length) {
+      return cleanCached.map((c) => ({
         id: c.mangaId,
         title: c.title,
         cover: c.cover || undefined,
@@ -80,7 +101,7 @@ async function getSectionFromDb(
       }));
     }
 
-    const fresh = (await getInitialCatalog({ sort, country })).slice(0, 10);
+    const fresh = await fetchCleanHomeSection(sort, country);
     if (fresh.length > 0) {
       await prisma.homeSectionCache.deleteMany({ where: { section } });
       await prisma.homeSectionCache.createMany({
@@ -96,7 +117,7 @@ async function getSectionFromDb(
     }
     return fresh;
   } catch {
-    return (await getInitialCatalog({ sort, country })).slice(0, 10);
+    return fetchCleanHomeSection(sort, country);
   }
 }
 

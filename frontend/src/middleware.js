@@ -72,8 +72,7 @@ export function middleware(request) {
   for (const pattern of legacyPatterns) {
     const match = pathname.match(pattern);
     if (match) {
-      const dest = pathname.startsWith("/reading-guides") ? "/blog" : "/browse";
-      return NextResponse.redirect(buildRedirectUrl(dest), { status: 301 });
+      return NextResponse.redirect(buildRedirectUrl("/browse"), { status: 301 });
     }
   }
 

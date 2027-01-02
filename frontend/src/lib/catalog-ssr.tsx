@@ -15,15 +15,19 @@ export async function getInitialCatalog({
   sort = 'ID_DESC',
   country,
   status,
+  page = 1,
+  perPage = 24,
 }: {
   sort?: string;
   country?: string;
   status?: string;
+  page?: number;
+  perPage?: number;
 }) {
   try {
     const data = await getMangaList({
-      page: 1,
-      perPage: 24,
+      page,
+      perPage,
       sort: [sort],
       countryOfOrigin: country,
       status,

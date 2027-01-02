@@ -3,6 +3,9 @@ import path from 'path';
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/site-config';
 import { isBlockedManga } from '@/lib/dmcaBlacklist';
+import { isExcludedFromDiscovery } from '@/lib/excludedSlugs';
+import { toSlug } from '@/components/MangaCard';
+import { API_BASE } from '@/utils/api';
 
 export const revalidate = 3600;
 
@@ -32,21 +35,54 @@ function isCleanSitemapSlug(slug: unknown): slug is string {
   if (slug.length < 3 || /^\d+$/.test(slug)) return false;
   if (JUNK_SLUGS.has(slug)) return false;
   if (isBlockedManga(slug)) return false;
+  if (isExcludedFromDiscovery(slug)) return false;
   if (NSFW_SLUG_REGEX.test(slug)) return false;
   return true;
 }
 
-async function fetchSeriesSlugs(limit: number): Promise<string[]> {
+type SitemapSeriesEntry = { slug: string; lastModified: Date };
+
+async function fetchSeriesSlugs(limit: number, now: Date): Promise<SitemapSeriesEntry[]> {
+  const base = String(API_BASE || '').replace(/\/$/, '');
+  if (base) {
+    try {
+      const res = await fetch(`${base}/api/sitemap/series?limit=${limit}`, {
+        signal: AbortSignal.timeout(5000),
+        next: { revalidate: 3600 },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const seen = new Set<string>();
+        const verified: SitemapSeriesEntry[] = [];
+        for (const row of rows) {
+          const slug = toSlug(String(row?.title || ''));
+          if (!isCleanSitemapSlug(slug) || seen.has(slug)) continue;
+          seen.add(slug);
+          const parsedDate = row?.updated_at ? new Date(row.updated_at) : now;
+          verified.push({
+            slug,
+            lastModified: Number.isNaN(parsedDate.getTime()) ? now : parsedDate,
+          });
+          if (verified.length >= limit) break;
+        }
+        if (verified.length > 0) return verified;
+      }
+    } catch {
+      // Fall back to cleaned meta_slugs.json when backend endpoint is unavailable
+    }
+  }
+
   try {
     const raw = fs.readFileSync(path.join(process.cwd(), 'meta_slugs.json'), 'utf8');
     const slugs = JSON.parse(raw);
     if (!Array.isArray(slugs)) return [];
     const seen = new Set<string>();
-    const clean: string[] = [];
+    const clean: SitemapSeriesEntry[] = [];
     for (const slug of slugs) {
       if (!isCleanSitemapSlug(slug) || seen.has(slug)) continue;
       seen.add(slug);
-      clean.push(slug);
+      clean.push({ slug, lastModified: now });
       if (clean.length >= limit) break;
     }
     return clean;
@@ -65,10 +101,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const remaining = Math.max(0, 2000 - staticEntries.length);
-  const slugs = await fetchSeriesSlugs(remaining);
-  const seriesEntries: MetadataRoute.Sitemap = slugs.map((slug) => ({
+  const series = await fetchSeriesSlugs(remaining, now);
+  const seriesEntries: MetadataRoute.Sitemap = series.map(({ slug, lastModified }) => ({
     url: `${SITE_URL}/series/${encodeURIComponent(slug)}`,
-    lastModified: now,
+    lastModified,
     changeFrequency: 'daily',
     priority: 0.7,
   }));

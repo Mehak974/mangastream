@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { buildMetadata } from '@/lib/seo';
 import { toSlug } from '@/components/MangaCard';
 import { getMangaList, isExplicitNSFW } from '@/utils/anilist';
+import { isExcludedFromDiscovery } from '@/lib/excludedSlugs';
 
 export const revalidate = 86400;
 
@@ -31,7 +32,7 @@ async function getPopularSeries(limit = 487): Promise<{ title: string; slug: str
   const results: { title: string; slug: string }[] = [];
   const seen = new Set<string>();
   const perPage = 50;
-  const maxPages = Math.ceil(limit / perPage);
+  const maxPages = Math.ceil(limit / perPage) + 6;
 
   for (let page = 1; page <= maxPages && results.length < limit; page++) {
     try {
@@ -45,6 +46,7 @@ async function getPopularSeries(limit = 487): Promise<{ title: string; slug: str
         const title = m?.t;
         if (!title) continue;
         const slug = toSlug(title);
+        if (isExcludedFromDiscovery(title) || isExcludedFromDiscovery(slug)) continue;
         if (!seen.has(slug)) {
           seen.add(slug);
           results.push({ title, slug });

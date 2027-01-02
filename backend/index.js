@@ -1804,6 +1804,26 @@ app.get('/api/sitemap/blog', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+app.get('/api/sitemap/series', async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 2000, 1), 5000);
+    const { rows } = await db.query(
+      `SELECT m.title, MAX(cc.fetched_at) AS updated_at, MAX(jsonb_array_length(cc.chapters)) AS chapter_count
+       FROM manga m
+       JOIN chapters_cache cc ON cc.manga_id = m.id
+       WHERE jsonb_typeof(cc.chapters) = 'array' AND jsonb_array_length(cc.chapters) > 0
+       GROUP BY m.id, m.title
+       ORDER BY MAX(cc.fetched_at) DESC
+       LIMIT $1`,
+      [limit]
+    );
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.json({ data: rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/health', (req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 app.get('/', (req, res) => res.json({ status: 'ok' }));
