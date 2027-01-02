@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   },
   keywords: SEO.keywords,
   manifest: '/manifest.json',
+  verification: {
+    yandex: '0c0d3c7a8d2f4b0e',
+  },
   icons: {
     icon: '/logo.svg',
     apple: '/logo.svg',
